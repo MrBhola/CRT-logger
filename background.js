@@ -1,4 +1,4 @@
-// Background Service Worker for Bitbucket PR Review Logger
+// Background Service Worker for CRT Logger
 
 // Listen for tab updates to handle Single Page Application (SPA) navigation in Bitbucket.
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {

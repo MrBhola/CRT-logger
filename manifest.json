@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Bitbucket PR Review Logger",
+  "name": "CRT Logger",
   "version": "1.0.0",
   "description": "Automatically tracks active review time and logs approved pull requests on Bitbucket.",
   "permissions": [

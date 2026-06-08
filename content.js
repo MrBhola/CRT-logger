@@ -1,4 +1,4 @@
-// Content script for Bitbucket PR Review Logger
+// Content script for CRT Logger
 
 let currentPrId = null;
 let currentPrUrl = null;
@@ -68,7 +68,7 @@ function checkContextOrSelfDestruct() {
 }
 
 // Initialize when injected
-console.log('Bitbucket PR Review Logger content script loaded.');
+console.log('CRT Logger content script loaded.');
 initializeTracker(window.location.href);
 
 // Listen for messages from background.js (SPA Navigation)

@@ -19,16 +19,16 @@ A lightweight Chrome Extension (Manifest V3) that automatically tracks active re
 
 ```mermaid
 graph TD
-    A[Open Bitbucket PR Page] --> B[Timer Starts Automatically]
-    B --> C{Active Interaction?}
-    C -- No / Tab Switched / Idle --> D[Timer Pauses]
-    C -- Yes --> E[Timer Runs & Widget Updates]
-    E --> F[Click "Approve" Button]
-    F --> G[Confirm Approval Success]
-    G --> H[Slide-in Logger Modal]
-    H --> I[Save Review Record]
-    I --> J[Stored in Local Storage]
-    J --> K[View stats / Export in Popup]
+    A["Open Bitbucket PR Page"] --> B["Timer Starts Automatically"]
+    B --> C{"Active Interaction?"}
+    C -->|No / Tab Switched / Idle| D["Timer Pauses"]
+    C -->|Yes| E["Timer Runs & Widget Updates"]
+    E --> F["Click 'Approve' Button"]
+    F --> G["Confirm Approval Success"]
+    G --> H["Slide-in Logger Modal"]
+    H --> I["Save Review Record"]
+    I --> J["Stored in Local Storage"]
+    J --> K["View stats / Export in Popup"]
 ```
 
 1.  **Tracker Activation:** The content script (`content.js`) injects a floating timer widget at the bottom-center of any Bitbucket Pull Request page.
