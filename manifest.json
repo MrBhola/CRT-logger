@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Bitbucket PR Review Logger",
+  "version": "1.0.0",
+  "description": "Automatically tracks active review time and logs approved pull requests on Bitbucket.",
+  "permissions": [
+    "storage",
+    "tabs"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://bitbucket.org/*",
+        "https://*.bitbucket.org/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "modal.html",
+        "modal.js",
+        "tailwind.min.css"
+      ],
+      "matches": [
+        "https://bitbucket.org/*",
+        "https://*.bitbucket.org/*"
+      ]
+    }
+  ]
+}

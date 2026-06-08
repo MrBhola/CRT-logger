@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PR Review Logger Dashboard</title>
+  <link rel="stylesheet" href="tailwind.min.css">
+  <style>
+    /* Explicit popup dimensions to prevent zero-width collapses in Chrome */
+    body {
+      width: 560px !important;
+      height: 580px !important;
+      background-color: #080c14 !important; /* Premium deep navy black */
+      color: #f1f5f9 !important;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background-color: #0d1322 !important; /* Solid dark blue header */
+      border-bottom: 2px solid #1e293b !important;
+    }
+
+    main {
+      background-color: #080c14 !important;
+    }
+
+    /* Stat Cards Styling */
+    .stat-card {
+      background-color: #0f1626 !important; /* Deep navy blue card */
+      border: 1px solid #1e293b !important;
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    /* History List Container */
+    #historyContainer {
+      background-color: #0f1626 !important;
+      border: 1px solid #1e293b !important;
+      border-radius: 12px;
+      max-height: 220px !important; /* Fixed history height */
+      overflow-y: auto;
+    }
+
+    .log-item {
+      border-bottom: 1px solid #1e293b !important;
+      transition: background-color 0.2s;
+    }
+    .log-item:hover {
+      background-color: #141f36 !important;
+    }
+    .log-item:last-child {
+      border-bottom: none !important;
+    }
+
+    /* Form and Modal Inputs Styling */
+    input[type="text"], input[type="number"], input[type="date"], input[type="url"], select {
+      background-color: #141b2d !important;
+      border: 1px solid #2e3c54 !important;
+      color: #ffffff !important;
+      border-radius: 6px !important;
+      padding: 6px 10px !important;
+      font-size: 12px !important;
+      box-sizing: border-box;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    input:focus, select:focus {
+      border-color: #10b981 !important;
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2) !important;
+      outline: none !important;
+    }
+
+    /* Readonly input overrides */
+    input[readonly] {
+      background-color: #090c14 !important;
+      border-color: #1e293b/60 !important;
+      color: #64748b !important;
+      cursor: not-allowed !important;
+    }
+
+    /* Edit Modal overlay styling */
+    #editModal {
+      background-color: rgba(6, 9, 17, 0.8) !important;
+      backdrop-filter: blur(4px) !important;
+    }
+    .edit-modal-card {
+      background-color: #0c101b !important;
+      border: 2px solid #10b981 !important;
+      border-radius: 14px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+      width: 400px;
+      max-width: 95%;
+      padding: 20px;
+    }
+
+    /* Custom buttons */
+    .btn-manual-toggle {
+      background-color: #1e293b !important;
+      border: 1px solid #334155 !important;
+      color: #cbd5e1 !important;
+    }
+    .btn-manual-toggle:hover {
+      background-color: #273549 !important;
+      color: #ffffff !important;
+    }
+
+    .btn-primary-action {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+      color: #ffffff !important;
+      font-weight: 750 !important;
+    }
+    .btn-primary-action:hover {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+    }
+
+    footer {
+      background-color: #0d1322 !important;
+      border-top: 2px solid #1e293b !important;
+    }
+
+    /* Custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.1);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.5);
+    }
+  </style>
+</head>
+<body class="select-none overflow-hidden">
+
+  <!-- Header -->
+  <header class="px-4 py-3 flex items-center justify-between shrink-0">
+    <div class="flex items-center gap-2">
+      <!-- Gradient Icon Wrapper -->
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-tr from-emerald-500 to-teal-500 flex items-center justify-center shadow-md">
+        <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-sm font-extrabold tracking-tight text-white leading-tight">PR Review Logger</h1>
+        <p class="text-[10px] text-emerald-400 font-bold tracking-wider uppercase leading-none mt-0.5">Bitbucket Automation</p>
+      </div>
+    </div>
+    
+    <div>
+      <button id="toggleManualFormBtn" class="btn-manual-toggle px-3 py-1 rounded text-xs transition-all flex items-center gap-1 font-bold">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
+        </svg>
+        Log Manual
+      </button>
+    </div>
+  </header>
+
+  <!-- Content Area -->
+  <main class="flex-1 overflow-y-auto px-4 py-3 space-y-4">
+    
+    <!-- Collapsible Manual Form Section -->
+    <section id="manualFormSection" class="hidden bg-slate-900/60 border border-slate-800/80 rounded-xl p-3.5 space-y-3">
+      <h3 class="text-xs font-bold text-white flex items-center gap-1.5 uppercase tracking-wide">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+        </svg>
+        Log PR Manually
+      </h3>
+      
+      <form id="manualLogForm" class="space-y-3">
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-1">
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Jira Key</label>
+            <input type="text" id="manJiraKey" placeholder="KEY-12" required class="w-full uppercase">
+          </div>
+          <div class="col-span-2">
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Repository Name</label>
+            <input type="text" id="manRepo" placeholder="backend-api" required class="w-full">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-2">
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">PR Title</label>
+            <input type="text" id="manTitle" placeholder="Refactor Auth Middleware" required class="w-full">
+          </div>
+          <div class="col-span-1">
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Review Date</label>
+            <input type="date" id="manDate" required class="w-full">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Review Duration</label>
+            <div class="flex items-center gap-1 bg-[#141b2d] border border-[#2e3c54] rounded p-1">
+              <input type="number" id="manHours" min="0" value="0" placeholder="H" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+              <span class="text-slate-500 font-bold">:</span>
+              <input type="number" id="manMinutes" min="0" max="59" value="15" placeholder="M" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+              <span class="text-slate-500 font-bold">:</span>
+              <input type="number" id="manSeconds" min="0" max="59" value="0" placeholder="S" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">PR URL (Optional)</label>
+            <input type="url" id="manUrl" placeholder="https://bitbucket.org/..." class="w-full">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Notes (Optional)</label>
+          <input type="text" id="manNotes" placeholder="Summary of changes, checklist verified..." class="w-full">
+        </div>
+
+        <div class="flex gap-2 justify-end pt-1">
+          <button type="button" id="cancelManualLogBtn" class="px-3 py-1 btn-manual-toggle rounded text-xs transition-all font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-1 btn-primary-action rounded text-xs transition-all font-bold">Add to Log</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- Statistics Panel -->
+    <section class="grid grid-cols-3 gap-3">
+      <!-- Total Time -->
+      <div class="stat-card">
+        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Total Time (Month)</span>
+        <div class="flex items-baseline gap-1 mt-1">
+          <span id="statTotalTime" class="text-lg font-black text-emerald-400 leading-none">0h 0m</span>
+        </div>
+        <p class="text-[9px] text-slate-500 mt-1">Active review time</p>
+      </div>
+      
+      <!-- PRs Reviewed -->
+      <div class="stat-card">
+        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">PRs Approved</span>
+        <div class="flex items-baseline gap-1 mt-1">
+          <span id="statPrCount" class="text-lg font-black text-white leading-none">0</span>
+          <span class="text-[10px] text-slate-450 font-bold">PRs</span>
+        </div>
+        <p class="text-[9px] text-slate-500 mt-1">Total approved logs</p>
+      </div>
+
+      <!-- Avg Time/PR -->
+      <div class="stat-card">
+        <span class="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Avg Time / PR</span>
+        <div class="flex items-baseline gap-1 mt-1">
+          <span id="statAvgTime" class="text-lg font-black text-teal-400 leading-none">0m</span>
+        </div>
+        <p class="text-[9px] text-slate-500 mt-1">Efficiency metric</p>
+      </div>
+    </section>
+
+    <!-- History Panel -->
+    <section class="space-y-2">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wide text-white flex items-center gap-1.5">
+          <span>Review History</span>
+          <span id="historyBadge" class="bg-slate-800 border border-slate-750 px-2 py-0.5 rounded-full text-[9px] font-extrabold text-slate-300">0 logs</span>
+        </h2>
+        
+        <!-- Search bar -->
+        <div class="relative">
+          <input type="text" id="searchInput" placeholder="Search (Jira, PR title...)" 
+                 class="w-44 px-2 py-0.5">
+        </div>
+      </div>
+
+      <!-- Scrollable Logs list -->
+      <div id="historyContainer" class="divide-y divide-slate-800/80">
+        <!-- Logs dynamically rendered here -->
+        <div id="noLogsPlaceholder" class="p-8 text-center text-slate-500 flex flex-col items-center justify-center gap-2">
+          <svg class="w-8 h-8 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path>
+          </svg>
+          <div class="text-xs font-bold text-slate-400">No reviews logged yet</div>
+          <div class="text-[10px] text-slate-500">Approved PRs on Bitbucket will automatically log here</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Sticky Footer -->
+  <footer class="px-4 py-3 shrink-0 flex items-center justify-between">
+    <button id="clearHistoryBtn" 
+            class="px-2.5 py-1 bg-slate-850 hover:bg-red-950/40 hover:text-red-300 border border-slate-800 hover:border-red-900/40 rounded text-[11px] font-semibold text-slate-400 transition-all">
+      Clear All
+    </button>
+    
+    <div class="flex items-center gap-2">
+      <!-- Copy Jira Text -->
+      <button id="copyJiraBtn" 
+              class="btn-manual-toggle px-3 py-1 rounded text-[11px] font-bold transition-all flex items-center gap-1">
+        <svg class="w-3.5 h-3.5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+        </svg>
+        Copy Jira List
+      </button>
+
+      <!-- Export CSV -->
+      <button id="exportCsvBtn" 
+              class="btn-primary-action px-3 py-1 rounded text-[11px] font-bold shadow-md transition-all flex items-center gap-1">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+        </svg>
+        Export CSV
+      </button>
+    </div>
+  </footer>
+
+  <!-- Toast Feedbacks -->
+  <div id="toast" class="fixed bottom-14 left-1/2 -translate-x-1/2 bg-slate-900 border border-slate-850 px-3.5 py-2 rounded-full text-xs font-bold text-emerald-400 shadow-xl opacity-0 translate-y-3 pointer-events-none transition-all duration-300 ease-out flex items-center gap-1.5 z-50">
+    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+    </svg>
+    <span id="toastMessage">Copied to clipboard!</span>
+  </div>
+
+  <!-- Edit Entry Dialog overlay -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div class="edit-modal-card space-y-4">
+      <h3 class="text-xs font-extrabold text-white uppercase tracking-wider border-b border-slate-800 pb-2 flex items-center gap-1.5">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path>
+        </svg>
+        Edit Review Log
+      </h3>
+      <input type="hidden" id="editLogId">
+      
+      <div class="space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[9px] font-bold text-slate-450 uppercase mb-1">Jira Key</label>
+            <input type="text" id="editJira" class="w-full uppercase">
+          </div>
+          <div>
+            <label class="block text-[9px] font-bold text-slate-450 uppercase mb-1">Repository</label>
+            <input type="text" id="editRepo" class="w-full" readonly>
+          </div>
+        </div>
+        
+        <div>
+          <label class="block text-[9px] font-bold text-slate-450 uppercase mb-1">PR Title</label>
+          <input type="text" id="editTitle" class="w-full">
+        </div>
+        
+        <div>
+          <label class="block text-[9px] font-bold text-slate-450 uppercase mb-1">Review Duration</label>
+          <div class="flex items-center gap-1 bg-[#141b2d] border border-[#2e3c54] rounded p-1">
+            <input type="number" id="editHours" min="0" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+            <span class="text-slate-500 font-bold">:</span>
+            <input type="number" id="editMinutes" min="0" max="59" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+            <span class="text-slate-500 font-bold">:</span>
+            <input type="number" id="editSeconds" min="0" max="59" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+          </div>
+        </div>
+        
+        <div>
+          <label class="block text-[9px] font-bold text-slate-450 uppercase mb-1">Notes</label>
+          <input type="text" id="editNotes" class="w-full">
+        </div>
+      </div>
+
+      <div class="flex gap-2 justify-end pt-1">
+        <button id="closeEditModalBtn" class="px-3 py-1 btn-manual-toggle rounded text-xs transition-all font-semibold">Cancel</button>
+        <button id="saveEditBtn" class="px-4 py-1 btn-primary-action rounded text-xs transition-all font-bold">Save Changes</button>
+      </div>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
