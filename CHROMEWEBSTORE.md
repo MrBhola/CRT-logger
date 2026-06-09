@@ -1,17 +1,17 @@
-# Chrome Web Store Listing — Bitbucket PR Review Logger
+# Chrome Web Store Listing — CRT Logger
 
 > Last Updated: 2026-05-27
 
 ## Store Listing
 
 **Extension Name**
-Bitbucket PR Review Logger
+CRT Logger
 
 **Short Description**
 Automatically tracks active review time and logs approved pull requests on Bitbucket for Jira worklogs.
 
 **Detailed Description**
-Streamline your engineering workflow with the Bitbucket PR Review Logger. 
+Streamline your engineering workflow with the CRT Logger.
 
 If you are a developer or lead who reviews pull requests, you know how hard it is to track time spent across multiple code reviews. This extension automates that process so you can accurately log your review times on monthly Jira sub-tasks.
 

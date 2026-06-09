@@ -184,6 +184,16 @@
     .animate-slide-up {
       animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
+
+    /* Hide number input spin buttons */
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none !important;
+      margin: 0 !important;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield !important;
+    }
   </style>
 </head>
 <body class="bg-transparent overflow-hidden">
@@ -252,9 +262,8 @@
           </div>
           <!-- Quick Adjust Buttons -->
           <div class="flex items-center justify-between mt-2 gap-2">
-            <button type="button" id="adjMinus5" class="btn btn-sm btn-secondary flex-1">-5 Min</button>
-            <button type="button" id="adjPlus5" class="btn btn-sm btn-secondary flex-1">+5 Min</button>
-            <button type="button" id="adjPlus15" class="btn btn-sm btn-secondary flex-1">+15 Min</button>
+            <button type="button" id="adjPlus1" class="btn btn-sm btn-secondary flex-1">+1 Min</button>
+            <button type="button" id="adjMinus1" class="btn btn-sm btn-secondary flex-1">-1 Min</button>
           </div>
         </div>
 

@@ -1,6 +1,7 @@
 // Controller for the injected PR Review Logger modal iframe
 
 let prMetadata = null;
+let initialSeconds = 0;
 
 // Listen for metadata sent by the parent content script
 window.addEventListener('message', (event) => {
@@ -21,6 +22,8 @@ function populateForm(data) {
 
   // Calculate and set time inputs
   const elapsed = data.elapsedSeconds || 0;
+  initialSeconds = elapsed; // Store initial recorded time
+
   const hours = Math.floor(elapsed / 3600);
   const minutes = Math.floor((elapsed % 3600) / 60);
   const seconds = elapsed % 60;
@@ -28,6 +31,9 @@ function populateForm(data) {
   document.getElementById('hours').value = hours;
   document.getElementById('minutes').value = minutes;
   document.getElementById('seconds').value = seconds;
+
+  // Set validation state initially
+  checkIfTimeAltered();
 
   // Focus JIRA key input if it's empty, otherwise focus notes
   setTimeout(() => {
@@ -37,6 +43,31 @@ function populateForm(data) {
       document.getElementById('notes').focus();
     }
   }, 100);
+}
+
+// Check if current form time differs from initially recorded time
+function checkIfTimeAltered() {
+  const h = parseInt(document.getElementById('hours').value, 10) || 0;
+  const m = parseInt(document.getElementById('minutes').value, 10) || 0;
+  const s = parseInt(document.getElementById('seconds').value, 10) || 0;
+  const currentSeconds = (h * 3600) + (m * 60) + s;
+
+  const notesTextarea = document.getElementById('notes');
+  const notesLabel = document.querySelector('label[for="notes"]');
+
+  if (currentSeconds !== initialSeconds) {
+    notesTextarea.required = true;
+    if (notesLabel) {
+      notesLabel.innerText = 'Review Notes (Required - Time altered)';
+      notesLabel.style.setProperty('color', '#f87171', 'important');
+    }
+  } else {
+    notesTextarea.required = false;
+    if (notesLabel) {
+      notesLabel.innerText = 'Review Notes (Optional)';
+      notesLabel.style.setProperty('color', '#94a3b8', 'important');
+    }
+  }
 }
 
 // Time Adjustment helpers
@@ -59,11 +90,21 @@ function adjustDuration(deltaSeconds) {
   hInput.value = newH;
   mInput.value = newM;
   sInput.value = newS;
+
+  checkIfTimeAltered();
 }
 
-document.getElementById('adjMinus5').addEventListener('click', () => adjustDuration(-300));
-document.getElementById('adjPlus5').addEventListener('click', () => adjustDuration(300));
-document.getElementById('adjPlus15').addEventListener('click', () => adjustDuration(900));
+document.getElementById('adjMinus1').addEventListener('click', () => adjustDuration(-60));
+document.getElementById('adjPlus1').addEventListener('click', () => adjustDuration(60));
+
+// Add input listeners for direct edits
+document.getElementById('hours').addEventListener('input', checkIfTimeAltered);
+document.getElementById('minutes').addEventListener('input', checkIfTimeAltered);
+document.getElementById('seconds').addEventListener('input', checkIfTimeAltered);
+
+document.getElementById('hours').addEventListener('change', checkIfTimeAltered);
+document.getElementById('minutes').addEventListener('change', checkIfTimeAltered);
+document.getElementById('seconds').addEventListener('change', checkIfTimeAltered);
 
 // Reset button click
 document.getElementById('resetBtn').addEventListener('click', () => {
@@ -73,6 +114,8 @@ document.getElementById('resetBtn').addEventListener('click', () => {
   
   // Inform parent content script to reset its state
   window.parent.postMessage({ type: 'RESET_TIMER' }, '*');
+
+  checkIfTimeAltered();
 });
 
 // Cancel / Dismiss button click

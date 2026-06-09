@@ -142,6 +142,16 @@
     ::-webkit-scrollbar-thumb:hover {
       background: rgba(100, 116, 139, 0.5);
     }
+
+    /* Hide number input spin buttons */
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none !important;
+      margin: 0 !important;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield !important;
+    }
   </style>
 </head>
 <body class="select-none overflow-hidden">
@@ -210,11 +220,11 @@
           <div>
             <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Review Duration</label>
             <div class="flex items-center gap-1 bg-[#141b2d] border border-[#2e3c54] rounded p-1">
-              <input type="number" id="manHours" min="0" value="0" placeholder="H" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+              <input type="number" id="manHours" min="0" value="0" placeholder="H" class="w-12 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
               <span class="text-slate-500 font-bold">:</span>
-              <input type="number" id="manMinutes" min="0" max="59" value="15" placeholder="M" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+              <input type="number" id="manMinutes" min="0" max="59" value="15" placeholder="M" class="w-12 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
               <span class="text-slate-500 font-bold">:</span>
-              <input type="number" id="manSeconds" min="0" max="59" value="0" placeholder="S" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+              <input type="number" id="manSeconds" min="0" max="59" value="0" placeholder="S" class="w-12 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
             </div>
           </div>
           <div>
@@ -363,11 +373,11 @@
         <div>
           <label class="block text-[9px] font-bold text-slate-450 uppercase mb-1">Review Duration</label>
           <div class="flex items-center gap-1 bg-[#141b2d] border border-[#2e3c54] rounded p-1">
-            <input type="number" id="editHours" min="0" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+            <input type="number" id="editHours" min="0" class="w-12 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
             <span class="text-slate-500 font-bold">:</span>
-            <input type="number" id="editMinutes" min="0" max="59" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+            <input type="number" id="editMinutes" min="0" max="59" class="w-12 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
             <span class="text-slate-500 font-bold">:</span>
-            <input type="number" id="editSeconds" min="0" max="59" class="w-8 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
+            <input type="number" id="editSeconds" min="0" max="59" class="w-12 bg-transparent text-center text-xs font-bold focus:outline-none text-white border-none p-0">
           </div>
         </div>
         

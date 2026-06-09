@@ -117,6 +117,7 @@ window.addEventListener('message', async (event) => {
           elapsedSeconds = 0;
         }
         
+        cleanup(); // Stop background interval timer and observer
         hideModal();
         removeTimerWidget();
       } else {
@@ -159,6 +160,12 @@ async function initializeTracker(url) {
   if (currentPrId === newPrId) {
     console.log(`Still on the same PR #${currentPrId}. Keeping timer active.`);
     currentPrUrl = url;
+    if (!timerInterval) {
+      // If the timer was stopped (e.g., after saving a log), start it fresh from 0
+      elapsedSeconds = 0;
+      startTimer();
+      startButtonObserver();
+    }
     showTimerWidget();
     return;
   }
@@ -672,10 +679,45 @@ function showTimerWidget() {
     updateWidgetDisplay();
   });
 
+  // Save Button
+  const saveBtn = document.createElement('button');
+  saveBtn.id = 'pr-widget-save';
+  saveBtn.className = 'pr-widget-btn';
+  saveBtn.title = 'Save Review Log';
+  Object.assign(saveBtn.style, {
+    background: 'none',
+    border: 'none',
+    cursor: 'pointer',
+    color: '#10b981',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '4px',
+    borderRadius: '50%',
+    transition: 'all 0.2s',
+    outline: 'none',
+  });
+  
+  saveBtn.innerHTML = `
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+      <polyline points="17 21 17 13 7 13 7 21"></polyline>
+      <polyline points="7 3 7 8 15 8"></polyline>
+    </svg>
+  `;
+
+  saveBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (!checkContextOrSelfDestruct()) return;
+    console.log('Save button clicked in floating widget. Triggering logger modal.');
+    triggerLoggerModal();
+  });
+
   widgetElement.appendChild(pulseDot);
   widgetElement.appendChild(label);
   widgetElement.appendChild(timeText);
   widgetElement.appendChild(toggleBtn);
+  widgetElement.appendChild(saveBtn);
 
   document.body.appendChild(widgetElement);
   updateWidgetDisplay();
@@ -687,6 +729,7 @@ function updateWidgetDisplay() {
 
   const pulseDot = document.getElementById('pr-widget-pulse');
   const toggleBtn = document.getElementById('pr-widget-toggle');
+  const saveBtn = document.getElementById('pr-widget-save');
   const label = document.getElementById('pr-widget-label');
   
   if (isTimerPaused) {
@@ -702,6 +745,9 @@ function updateWidgetDisplay() {
           <polygon points="5 3 19 12 5 21 5 3"></polygon>
         </svg>
       `;
+    }
+    if (saveBtn) {
+      saveBtn.style.color = '#f59e0b';
     }
     if (label) {
       label.innerText = 'Paused:';
@@ -724,6 +770,9 @@ function updateWidgetDisplay() {
         </svg>
       `;
     }
+    if (saveBtn) {
+      saveBtn.style.color = '#f59e0b';
+    }
     if (label) {
       label.innerText = 'Idle Paused:';
       label.style.color = '#f59e0b';
@@ -744,6 +793,9 @@ function updateWidgetDisplay() {
           <rect x="14" y="4" width="4" height="16"></rect>
         </svg>
       `;
+    }
+    if (saveBtn) {
+      saveBtn.style.color = '#10b981';
     }
     if (label) {
       label.innerText = 'PR Review:';

@@ -1,4 +1,4 @@
-# Bitbucket PR Review Logger 🕒🚀
+# CRT Logger 🕒🚀
 
 A lightweight Chrome Extension (Manifest V3) that automatically tracks active review time, detects approvals, and logs your pull requests on Bitbucket. Perfect for developers, tech leads, and managers who need to keep accurate worklogs for Jira or internal time-tracking sheets.
 
@@ -72,7 +72,7 @@ Since this extension is in active development, you can run it as an **unpacked d
 4.  **Load Unpacked Extension:**
     Click the **Load unpacked** button in the top-left and select the project directory containing the `manifest.json` file.
 5.  **Pin the Extension:**
-    Click the extensions puzzle icon in your Chrome toolbar and pin **Bitbucket PR Review Logger** for easy access.
+    Click the extensions puzzle icon in your Chrome toolbar and pin **CRT Logger** for easy access.
 
 ---
 
