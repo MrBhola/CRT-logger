@@ -63,7 +63,7 @@
     }
 
     /* Form and Modal Inputs Styling */
-    input[type="text"], input[type="number"], input[type="date"], input[type="url"], select {
+    input[type="text"], input[type="number"], input[type="date"], input[type="url"], input[type="password"], select {
       background-color: #141b2d !important;
       border: 1px solid #2e3c54 !important;
       color: #ffffff !important;
@@ -166,7 +166,13 @@
         </svg>
       </div>
       <div>
-        <h1 class="text-sm font-extrabold tracking-tight text-white leading-tight">PR Review Logger</h1>
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm font-extrabold tracking-tight text-white leading-tight">PR Review Logger</h1>
+          <button type="button" id="syncStatusBadge" class="flex items-center gap-1 bg-slate-800 border border-slate-750 rounded-full px-2 py-0.5 text-[9px] font-extrabold text-slate-300 transition-all hover:bg-slate-750 hover:border-slate-700 active:scale-95 cursor-pointer animate-pulse" title="Local profile only. Click to configure centralized sync.">
+            <span id="syncStatusDot" class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+            <span id="syncStatusText">Local Profile</span>
+          </button>
+        </div>
         <p class="text-[10px] text-emerald-400 font-bold tracking-wider uppercase leading-none mt-0.5">Bitbucket Automation</p>
       </div>
     </div>
@@ -183,7 +189,82 @@
 
   <!-- Content Area -->
   <main class="flex-1 overflow-y-auto px-4 py-3 space-y-4">
-    
+
+    <!-- Collapsible Sync Setup Section -->
+    <section id="syncSetupSection" class="hidden bg-slate-900/60 border border-slate-800/80 rounded-xl p-3.5 space-y-3">
+      <h3 class="text-xs font-bold text-white flex items-center gap-1.5 uppercase tracking-wide">
+        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 1121.21 8H18.2"></path>
+        </svg>
+        Centralized Sync Configuration
+      </h3>
+      <p class="text-[10px] text-slate-400 leading-normal">
+        Sync logs across your browser profiles/devices using your private GitHub Gist or Bitbucket Snippet.
+      </p>
+
+      <div class="space-y-3">
+        <!-- Provider Selector -->
+        <div>
+          <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1">Sync Provider</label>
+          <select id="syncProvider" class="w-full">
+            <option value="none">Disabled (Local Profile Only)</option>
+            <option value="github">GitHub Gist</option>
+            <option value="bitbucket">Bitbucket Snippet</option>
+          </select>
+        </div>
+
+        <!-- GitHub Fields -->
+        <div id="githubFields" class="hidden space-y-2.5">
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 tracking-wide mb-1">GitHub Personal Access Token (PAT)</label>
+            <input type="password" id="githubToken" placeholder="ghp_..." class="w-full">
+            <p class="text-[9px] text-slate-500 mt-1">
+              Requires a token with <code class="bg-slate-950 px-1 py-0.5 rounded text-slate-400">gist</code> scope. 
+              <a href="https://github.com/settings/tokens" target="_blank" class="text-emerald-400 hover:underline">Generate PAT here</a>.
+            </p>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 tracking-wide mb-1">Gist ID (Optional)</label>
+            <input type="text" id="githubGistId" placeholder="e.g. 5d5a2afcf..." class="w-full">
+            <p class="text-[9px] text-slate-500 mt-1">Leave blank to automatically create a new private Gist.</p>
+          </div>
+        </div>
+
+        <!-- Bitbucket Fields -->
+        <div id="bitbucketFields" class="hidden space-y-2.5">
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 tracking-wide mb-1">Bitbucket Username</label>
+              <input type="text" id="bitbucketUsername" placeholder="e.g. bkhawas" class="w-full">
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-slate-400 tracking-wide mb-1">Workspace Slug</label>
+              <input type="text" id="bitbucketWorkspace" placeholder="e.g. mycompany" class="w-full">
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 tracking-wide mb-1">Bitbucket App Password</label>
+            <input type="password" id="bitbucketAppPassword" placeholder="App password..." class="w-full">
+            <p class="text-[9px] text-slate-500 mt-1">
+              Requires <code class="bg-slate-950 px-1 py-0.5 rounded text-slate-400">snippets:write</code> and <code class="bg-slate-950 px-1 py-0.5 rounded text-slate-400">snippets:read</code> scopes. 
+              Create one in <a href="https://bitbucket.org/account/settings/app-passwords" target="_blank" class="text-emerald-400 hover:underline">App Passwords</a> settings.
+            </p>
+          </div>
+          <div>
+            <label class="block text-[10px] font-bold text-slate-400 tracking-wide mb-1">Snippet ID (Optional)</label>
+            <input type="text" id="bitbucketSnippetId" placeholder="e.g. abcde123" class="w-full">
+            <p class="text-[9px] text-slate-500 mt-1">Leave blank to automatically create a new private snippet.</p>
+          </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="flex gap-2 justify-end pt-1">
+          <button type="button" id="closeSyncSetupBtn" class="px-3 py-1 btn-manual-toggle rounded text-xs transition-all font-semibold">Close</button>
+          <button type="button" id="saveSyncConfigBtn" class="px-4 py-1 btn-primary-action rounded text-xs transition-all font-bold">Save & Connect</button>
+        </div>
+      </div>
+    </section>
+
     <!-- Collapsible Manual Form Section -->
     <section id="manualFormSection" class="hidden bg-slate-900/60 border border-slate-800/80 rounded-xl p-3.5 space-y-3">
       <h3 class="text-xs font-bold text-white flex items-center gap-1.5 uppercase tracking-wide">

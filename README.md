@@ -76,6 +76,24 @@ Since this extension is in active development, you can run it as an **unpacked d
 
 ---
 
+## 🔄 Centralized Sync (Optional)
+
+By default, CRT Logger stores your logs locally in your browser profile's sandboxed storage (`chrome.storage.local`). If you use multiple browser profiles, different browsers (Chrome, Edge, Brave), or multiple devices, you can optionally configure a centralized remote sync backend:
+
+### Option 1: GitHub Gist
+1. Generate a Personal Access Token (PAT) with `gist` scope in your [GitHub Token Settings](https://github.com/settings/tokens).
+2. In the CRT Logger popup, click the **Local Profile** badge at the top.
+3. Select **GitHub Gist** as the provider, paste your token, and leave Gist ID blank (the extension will automatically create a private Gist containing `crt_review_logs.json` for you). Click **Save & Connect**.
+4. Once created, copy the generated **Gist ID** from the configuration panel to connect other browsers/profiles using the same token.
+
+### Option 2: Bitbucket Snippet
+1. Generate an App Password in your Bitbucket settings with `snippets:write` and `snippets:read` scopes in your [App Passwords Settings](https://bitbucket.org/account/settings/app-passwords).
+2. In the CRT Logger popup, click the **Local Profile** badge at the top.
+3. Select **Bitbucket Snippet**, enter your Bitbucket username, workspace slug, and App Password, and leave Snippet ID blank (the extension will automatically create a private snippet for you). Click **Save & Connect**.
+4. Once created, copy the generated **Snippet ID** to connect other browser instances.
+
+---
+
 ## 💻 Development & Updates
 
 *   **Zero Build Step:** The extension uses vanilla JavaScript (ES6) and pre-compiled CSS. Changes to `content.js`, `popup.js`, or other logic are loaded instantly.

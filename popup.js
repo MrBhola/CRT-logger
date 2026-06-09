@@ -106,27 +106,79 @@ function setupEventListeners() {
   if (copyJiraBtn) {
     copyJiraBtn.addEventListener('click', handleCopyJiraList);
   }
+
+  // Sync Status Badge Click (Toggle Settings Panel)
+  const syncStatusBadge = document.getElementById('syncStatusBadge');
+  const syncSetupSection = document.getElementById('syncSetupSection');
+  const closeSyncSetupBtn = document.getElementById('closeSyncSetupBtn');
+  
+  if (syncStatusBadge && syncSetupSection) {
+    syncStatusBadge.addEventListener('click', () => {
+      syncSetupSection.classList.toggle('hidden');
+      if (!syncSetupSection.classList.contains('hidden')) {
+        initSyncConfig();
+      }
+    });
+  }
+  
+  if (closeSyncSetupBtn && syncSetupSection) {
+    closeSyncSetupBtn.addEventListener('click', () => {
+      syncSetupSection.classList.add('hidden');
+    });
+  }
+
+  // Provider Select Change
+  const syncProviderSelect = document.getElementById('syncProvider');
+  if (syncProviderSelect) {
+    syncProviderSelect.addEventListener('change', (e) => {
+      toggleProviderFields(e.target.value);
+    });
+  }
+
+  // Save Sync Configuration Button Click
+  const saveSyncConfigBtn = document.getElementById('saveSyncConfigBtn');
+  if (saveSyncConfigBtn) {
+    saveSyncConfigBtn.addEventListener('click', handleSaveSyncConfig);
+  }
 }
 
-// Fetch logs from storage and render them
+// Fetch logs from storage and render them (offline-first)
 async function loadAndRenderHistory() {
-  console.log('loadAndRenderHistory: Querying chrome.storage.local...');
+  console.log('loadAndRenderHistory: Querying local storage first...');
   try {
+    // 1. Load and render local logs immediately
     const data = await chrome.storage.local.get(['pr_review_logs']);
-    console.log('loadAndRenderHistory: Storage query returned data object:', data);
     allLogs = data.pr_review_logs || [];
-    console.log(`loadAndRenderHistory: Successfully loaded ${allLogs.length} logs from storage.`);
-    
-    // Sort logs by timestamp descending (newest first)
     allLogs.sort((a, b) => b.timestamp - a.timestamp);
 
-    console.log('loadAndRenderHistory: Triggering calculateMetrics...');
     calculateMetrics(allLogs);
-    console.log('loadAndRenderHistory: Triggering renderLogs...');
     renderLogs(allLogs);
-    console.log('loadAndRenderHistory: Load and render completed.');
+    
+    // Initialize status badge UI
+    const config = await chrome.storage.local.get(['syncProvider', 'githubGistId', 'bitbucketSnippetId']);
+    const provider = config.syncProvider || 'none';
+    const hasRemoteId = !!(config.githubGistId || config.bitbucketSnippetId);
+    updateSyncStatusBadge(provider, provider !== 'none' && hasRemoteId);
+
+    // 2. Fire off sync asynchronously in the background
+    if (provider !== 'none') {
+      triggerCentralizedSync(allLogs).then(async () => {
+        // If the sync merged new data, re-render
+        const updatedData = await chrome.storage.local.get(['pr_review_logs']);
+        const updatedLogs = updatedData.pr_review_logs || [];
+        
+        if (JSON.stringify(updatedLogs) !== JSON.stringify(allLogs)) {
+          allLogs = updatedLogs;
+          allLogs.sort((a, b) => b.timestamp - a.timestamp);
+          calculateMetrics(allLogs);
+          renderLogs(allLogs);
+        }
+      }).catch(err => {
+        console.warn('Background load-and-render sync failed:', err);
+      });
+    }
   } catch (err) {
-    console.error('loadAndRenderHistory: Failed to load review logs from storage:', err);
+    console.error('loadAndRenderHistory: Failed to load review logs:', err);
   }
 }
 
@@ -574,4 +626,404 @@ function escapeHtml(text) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
+}
+
+// ==========================================
+// Centralized Sync Integration (GitHub & Bitbucket)
+// ==========================================
+
+let isSyncInProgress = false;
+
+// Initialize Sync UI and load configuration
+async function initSyncConfig() {
+  try {
+    const config = await chrome.storage.local.get([
+      'syncProvider',
+      'githubToken',
+      'githubGistId',
+      'bitbucketUsername',
+      'bitbucketWorkspace',
+      'bitbucketAppPassword',
+      'bitbucketSnippetId'
+    ]);
+
+    const provider = config.syncProvider || 'none';
+    const syncProviderSelect = document.getElementById('syncProvider');
+    if (syncProviderSelect) {
+      syncProviderSelect.value = provider;
+      toggleProviderFields(provider);
+    }
+
+    // Prefill fields
+    if (config.githubToken) document.getElementById('githubToken').value = config.githubToken;
+    if (config.githubGistId) document.getElementById('githubGistId').value = config.githubGistId;
+    if (config.bitbucketUsername) document.getElementById('bitbucketUsername').value = config.bitbucketUsername;
+    if (config.bitbucketWorkspace) document.getElementById('bitbucketWorkspace').value = config.bitbucketWorkspace;
+    if (config.bitbucketAppPassword) document.getElementById('bitbucketAppPassword').value = config.bitbucketAppPassword;
+    if (config.bitbucketSnippetId) document.getElementById('bitbucketSnippetId').value = config.bitbucketSnippetId;
+
+    updateSyncStatusBadge(provider, !!(config.githubGistId || config.bitbucketSnippetId));
+  } catch (err) {
+    console.error('Failed to initialize sync configuration UI:', err);
+  }
+}
+
+// Toggle input fields based on selected sync provider
+function toggleProviderFields(provider) {
+  const ghFields = document.getElementById('githubFields');
+  const bbFields = document.getElementById('bitbucketFields');
+  const saveBtn = document.getElementById('saveSyncConfigBtn');
+
+  if (!ghFields || !bbFields || !saveBtn) return;
+
+  if (provider === 'github') {
+    ghFields.classList.remove('hidden');
+    bbFields.classList.add('hidden');
+    saveBtn.innerText = 'Save & Connect Gist';
+    saveBtn.style.display = 'block';
+  } else if (provider === 'bitbucket') {
+    ghFields.classList.add('hidden');
+    bbFields.classList.remove('hidden');
+    saveBtn.innerText = 'Save & Connect Snippet';
+    saveBtn.style.display = 'block';
+  } else {
+    ghFields.classList.add('hidden');
+    bbFields.classList.add('hidden');
+    saveBtn.innerText = 'Save Config';
+    saveBtn.style.display = 'block';
+  }
+}
+
+// Update Header Sync Connection Badge State
+function updateSyncStatusBadge(provider, isConnected) {
+  const badge = document.getElementById('syncStatusBadge');
+  const dot = document.getElementById('syncStatusDot');
+  const text = document.getElementById('syncStatusText');
+
+  if (!badge || !dot || !text) return;
+
+  badge.classList.remove('border-slate-750', 'border-emerald-900/40', 'border-red-950/40', 'animate-pulse');
+  dot.classList.remove('bg-amber-500', 'bg-emerald-500', 'bg-red-500');
+
+  if (provider === 'none') {
+    dot.classList.add('bg-amber-500');
+    text.innerText = 'Local Profile';
+    badge.classList.add('border-slate-750', 'animate-pulse');
+    badge.title = 'Local profile only. Click to configure centralized sync.';
+  } else if (isConnected) {
+    dot.classList.add('bg-emerald-500');
+    text.innerText = provider === 'github' ? 'Synced (Gist)' : 'Synced (Snippet)';
+    badge.classList.add('border-emerald-900/40');
+    badge.title = `Centralized sync connected to your private ${provider === 'github' ? 'GitHub Gist' : 'Bitbucket Snippet'}. Click to configure.`;
+  } else {
+    dot.classList.add('bg-red-500');
+    text.innerText = 'Sync Offline';
+    badge.classList.add('border-red-950/40', 'animate-pulse');
+    badge.title = 'Remote storage unreachable or credentials invalid. Click to reconfigure.';
+  }
+}
+
+// GitHub Gist API Actions
+async function githubRequest(path, method, token, body = null) {
+  const headers = {
+    'Authorization': `Bearer ${token}`,
+    'Accept': 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'Content-Type': 'application/json'
+  };
+
+  const response = await fetch(`https://api.github.com${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : null
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`GitHub API Error: ${response.status} - ${errorText}`);
+  }
+
+  if (method === 'DELETE' || response.status === 204) {
+    return null;
+  }
+  return response.json();
+}
+
+async function githubCreateGist(token, logs) {
+  const body = {
+    description: 'CRT Logger centralized pull request review history logs.',
+    public: false,
+    files: {
+      'crt_review_logs.json': {
+        content: JSON.stringify(logs, null, 2)
+      }
+    }
+  };
+  const gist = await githubRequest('/gists', 'POST', token, body);
+  return gist.id;
+}
+
+async function githubFetchLogs(token, gistId) {
+  const gist = await githubRequest(`/gists/${gistId}`, 'GET', token);
+  const file = gist.files['crt_review_logs.json'];
+  if (!file) throw new Error('crt_review_logs.json file not found in Gist');
+  if (file.truncated) {
+    const rawRes = await fetch(file.raw_url);
+    if (!rawRes.ok) throw new Error('Failed to fetch raw Gist content');
+    return rawRes.json();
+  }
+  return JSON.parse(file.content);
+}
+
+async function githubUpdateLogs(token, gistId, logs) {
+  const body = {
+    files: {
+      'crt_review_logs.json': {
+        content: JSON.stringify(logs, null, 2)
+      }
+    }
+  };
+  await githubRequest(`/gists/${gistId}`, 'PATCH', token, body);
+}
+
+// Bitbucket Snippet API Actions
+async function bitbucketRequest(path, method, username, appPassword, body = null) {
+  const headers = {
+    'Authorization': 'Basic ' + btoa(username + ':' + appPassword),
+    'Content-Type': 'application/json'
+  };
+
+  const response = await fetch(`https://api.bitbucket.org/2.0${path}`, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : null
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Bitbucket API Error: ${response.status} - ${errorText}`);
+  }
+
+  if (response.status === 204) {
+    return null;
+  }
+  
+  if (path.includes('/files/')) {
+    return response.json();
+  }
+  return response.json();
+}
+
+async function bitbucketCreateSnippet(username, appPassword, logs) {
+  const body = {
+    title: 'crt_review_logs.json',
+    is_private: true,
+    files: {
+      'crt_review_logs.json': {
+        contents: JSON.stringify(logs, null, 2)
+      }
+    }
+  };
+  const snippet = await bitbucketRequest('/snippets', 'POST', username, appPassword, body);
+  return {
+    workspace: snippet.workspace.slug,
+    id: snippet.id
+  };
+}
+
+async function bitbucketFetchLogs(username, appPassword, workspace, snippetId) {
+  const logs = await bitbucketRequest(`/snippets/${workspace}/${snippetId}/files/crt_review_logs.json`, 'GET', username, appPassword);
+  return logs;
+}
+
+async function bitbucketUpdateLogs(username, appPassword, workspace, snippetId, logs) {
+  const body = {
+    files: {
+      'crt_review_logs.json': {
+        contents: JSON.stringify(logs, null, 2)
+      }
+    }
+  };
+  await bitbucketRequest(`/snippets/${workspace}/${snippetId}`, 'PUT', username, appPassword, body);
+}
+
+// Core Sync Orchestrator
+async function triggerCentralizedSync(logsList = null) {
+  if (isSyncInProgress) return;
+  isSyncInProgress = true;
+
+  let provider = 'none';
+  try {
+    const config = await chrome.storage.local.get([
+      'syncProvider',
+      'githubToken',
+      'githubGistId',
+      'bitbucketUsername',
+      'bitbucketWorkspace',
+      'bitbucketAppPassword',
+      'bitbucketSnippetId'
+    ]);
+
+    provider = config.syncProvider || 'none';
+    if (provider === 'none') {
+      isSyncInProgress = false;
+      return;
+    }
+
+    console.log(`Starting two-way sync with ${provider}...`);
+    
+    if (!logsList) {
+      const localData = await chrome.storage.local.get(['pr_review_logs']);
+      logsList = localData.pr_review_logs || [];
+    }
+
+    let remoteLogs = [];
+    let isConnected = false;
+
+    if (provider === 'github') {
+      if (!config.githubToken || !config.githubGistId) {
+        throw new Error('GitHub sync configured but credentials missing.');
+      }
+      remoteLogs = await githubFetchLogs(config.githubToken, config.githubGistId);
+      isConnected = true;
+    } else if (provider === 'bitbucket') {
+      if (!config.bitbucketUsername || !config.bitbucketAppPassword || !config.bitbucketSnippetId || !config.bitbucketWorkspace) {
+        throw new Error('Bitbucket sync configured but credentials missing.');
+      }
+      remoteLogs = await bitbucketFetchLogs(
+        config.bitbucketUsername,
+        config.bitbucketAppPassword,
+        config.bitbucketWorkspace,
+        config.bitbucketSnippetId
+      );
+      isConnected = true;
+    }
+
+    if (isConnected) {
+      const mergedMap = new Map();
+      
+      if (Array.isArray(remoteLogs)) {
+        remoteLogs.forEach(log => {
+          if (log && log.id) mergedMap.set(log.id, log);
+        });
+      }
+
+      logsList.forEach(log => {
+        if (log && log.id) {
+          if (!mergedMap.has(log.id)) {
+            mergedMap.set(log.id, log);
+          }
+        }
+      });
+
+      const mergedLogs = Array.from(mergedMap.values());
+      mergedLogs.sort((a, b) => b.timestamp - a.timestamp);
+
+      allLogs = mergedLogs;
+      await chrome.storage.local.set({ pr_review_logs: allLogs });
+
+      if (provider === 'github') {
+        await githubUpdateLogs(config.githubToken, config.githubGistId, allLogs);
+      } else if (provider === 'bitbucket') {
+        await bitbucketUpdateLogs(
+          config.bitbucketUsername,
+          config.bitbucketAppPassword,
+          config.bitbucketWorkspace,
+          config.bitbucketSnippetId,
+          allLogs
+        );
+      }
+
+      updateSyncStatusBadge(provider, true);
+      console.log('Two-way sync completed successfully.');
+    }
+  } catch (err) {
+    console.error('Centralized sync failed:', err);
+    updateSyncStatusBadge(provider, false);
+  } finally {
+    isSyncInProgress = false;
+  }
+}
+
+// Action: Save and Connect Provider Sync
+async function handleSaveSyncConfig() {
+  const provider = document.getElementById('syncProvider').value;
+  
+  if (provider === 'none') {
+    await chrome.storage.local.set({ syncProvider: 'none' });
+    updateSyncStatusBadge('none', false);
+    document.getElementById('syncSetupSection').classList.add('hidden');
+    showToast('Sync disabled. Logs kept in local profile.');
+    await loadAndRenderHistory();
+    return;
+  }
+
+  showToast('Connecting and syncing logs...');
+
+  try {
+    const localData = await chrome.storage.local.get(['pr_review_logs']);
+    const localLogs = localData.pr_review_logs || [];
+
+    if (provider === 'github') {
+      const token = document.getElementById('githubToken').value.trim();
+      let gistId = document.getElementById('githubGistId').value.trim();
+
+      if (!token) {
+        alert('Please enter a GitHub Personal Access Token.');
+        return;
+      }
+
+      if (!gistId) {
+        gistId = await githubCreateGist(token, localLogs);
+        document.getElementById('githubGistId').value = gistId;
+        showToast('Created private GitHub Gist!');
+      }
+
+      await chrome.storage.local.set({
+        syncProvider: 'github',
+        githubToken: token,
+        githubGistId: gistId
+      });
+
+    } else if (provider === 'bitbucket') {
+      const username = document.getElementById('bitbucketUsername').value.trim();
+      let workspace = document.getElementById('bitbucketWorkspace').value.trim();
+      const appPassword = document.getElementById('bitbucketAppPassword').value.trim();
+      let snippetId = document.getElementById('bitbucketSnippetId').value.trim();
+
+      if (!username || !appPassword) {
+        alert('Please enter your Bitbucket username and App Password.');
+        return;
+      }
+
+      if (!workspace) {
+        workspace = username;
+      }
+
+      if (!snippetId) {
+        const res = await bitbucketCreateSnippet(username, appPassword, localLogs);
+        snippetId = res.id;
+        workspace = res.workspace;
+        document.getElementById('bitbucketSnippetId').value = snippetId;
+        document.getElementById('bitbucketWorkspace').value = workspace;
+        showToast('Created private Bitbucket Snippet!');
+      }
+
+      await chrome.storage.local.set({
+        syncProvider: 'bitbucket',
+        bitbucketUsername: username,
+        bitbucketWorkspace: workspace,
+        bitbucketAppPassword: appPassword,
+        bitbucketSnippetId: snippetId
+      });
+    }
+
+    await triggerCentralizedSync(localLogs);
+    document.getElementById('syncSetupSection').classList.add('hidden');
+    showToast('Sync connected successfully!');
+    await loadAndRenderHistory();
+  } catch (err) {
+    console.error('Failed to configure sync connection:', err);
+    alert(`Connection failed: ${err.message}\n\nPlease double check your credentials and scope permissions.`);
+  }
 }

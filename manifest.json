@@ -7,6 +7,10 @@
     "storage",
     "tabs"
   ],
+  "host_permissions": [
+    "https://api.github.com/*",
+    "https://api.bitbucket.org/*"
+  ],
   "background": {
     "service_worker": "background.js"
   },
